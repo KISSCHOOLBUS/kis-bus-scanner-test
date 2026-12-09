@@ -678,326 +678,405 @@ if (stop.absentStudents && stop.absentStudents.length > 0) {
 }
     
 function renderAttendanceReport(data) {
-   const resultBox = document.getElementById("reportResult");
+  const resultBox = document.getElementById("reportResult");
   resultBox.innerHTML = "";
-  
+
   const actionLabel = data.action === "BOARD" ? "LÊN XE" : "XUỐNG XE";
   const sessionLabel = data.session === "MORNING" ? "BUỔI SÁNG" : "BUỔI CHIỀU";
-
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-
-  // Tăng độ phân giải ảnh xuất
-  const width = 1200;
-const scale = 1.5;
-  const rowHeight = 60;
-  const sectionHeight = 84;
-const headerHeight = 410;
-  const footerHeight = 55;
-
   const stops = data.stops || [];
 
-  // Tính chiều cao theo số học sinh thực tế
-  let contentHeight = 0;
-
-stops.forEach(stop => {
-  const completed = stop.completedStudents || [];
-  const pending = stop.pendingStudents || [];
-  const absent = stop.absentStudents || [];
-
-  contentHeight += sectionHeight;
-
-  if (completed.length > 0) {
-    contentHeight += 46;
-    contentHeight += completed.length * rowHeight;
-  }
-
-  if (pending.length > 0) {
-    contentHeight += 46;
-    contentHeight += pending.length * rowHeight;
-  }
-
-  if (absent.length > 0) {
-    contentHeight += 38;
-    contentHeight += absent.length * rowHeight;
-  }
-
-  contentHeight += 22;
-});
-
-  const height = headerHeight + contentHeight + footerHeight;
-
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-
-  canvas.style.width = "100%";
-  canvas.style.height = "auto";
-
-  ctx.scale(scale, scale);
-
-  // Nền
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-
-  let y = 55;
-
-  // Tiêu đề song ngữ
-ctx.fillStyle = "#17365d";
-ctx.textAlign = "center";
-ctx.font = "bold 34px Arial";
-ctx.fillText("BÁO CÁO ĐIỂM DANH XE BUÝT", width / 2, y);
-
-y += 35;
-ctx.font = "bold 27px Arial";
-ctx.fillText("통학버스 출결 보고서", width / 2, y);
-
-y += 48;
-ctx.font = "bold 28px Arial";
-ctx.fillText(data.bus, width / 2, y);
-
-y += 42;
-ctx.font = "21px Arial";
-ctx.fillText(
-  sessionLabel + " - " + actionLabel +
-  "  |  " +
-  (data.session === "MORNING" ? "오전" : "오후") +
-  " - " +
-  (data.action === "BOARD" ? "승차" : "하차"),
-  width / 2,
-  y
-);
-
-y += 34;
-ctx.font = "20px Arial";
-ctx.fillText("Ngày / 날짜: " + data.date, width / 2, y);
-
-y += 34;
-ctx.fillText(
-  "Nhân viên phụ trách / 담당 직원: " +
-  (data.attendantName || "Chưa có thông tin"),
-  width / 2,
-  y
-);
-
-  // Tổng kết
-  y += 58;
-  ctx.fillStyle = "#e8f1fb";
-  ctx.fillRect(40, y - 30, width - 80, 76);
-
-  ctx.fillStyle = "#17365d";
-  ctx.font = "bold 23px Arial";
-  ctx.fillText(
-  "Tổng / 전체: " + data.total +
-  "     Đã ghi nhận / 확인 완료: " + data.completed +
-  "     Chưa ghi nhận / 미확인: " + data.pending,
-  width / 2,
-  y + 16
-);
-
-  y += 75;
-
-  // Vẽ từng học sinh
-  function drawStudent(student, index, status, checkTime) {
-    ctx.fillStyle = index % 2 === 0 ? "#ffffff" : "#f3f6fa";
-    ctx.fillRect(45, y, width - 90, rowHeight);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#222222";
-    ctx.font = "21px Arial";
-
-    const gradeClass =
-      String(student.grade || "") + "-" +
-      String(student.className || "");
-
-    const studentText =
-      (index + 1) + ". " +
-      student.name + " " + gradeClass;
-
-    ctx.fillText(studentText, 65, y + 30);
-
-    ctx.textAlign = "right";
-
-    if (status === "DONE") {
-  ctx.fillStyle = "#218447";
-  ctx.font = "bold 19px Arial";
-  ctx.fillText(
-    checkTime || "Đã ghi nhận",
-    width - 65,
-    y + 29
+  const total = Number(data.total || 0);
+  const completedCount = Number(data.completed || 0);
+  const pendingCount = Number(data.pending || 0);
+  const absentCount = stops.reduce(
+    (sum, stop) => sum + (stop.absentStudents || []).length,
+    0
   );
 
-} else if (status === "ABSENT") {
-  ctx.fillStyle = "#d97706";
-  ctx.font = "bold 19px Arial";
-  ctx.fillText(
-    "Đã báo nghỉ",
-    width - 65,
-    y + 29
-  );
+  const progress = total > 0
+    ? Math.round((completedCount / total) * 100)
+    : 0;
 
-} else {
-  ctx.fillStyle = "#c17a16";
-  ctx.textAlign = "right";
+  const WIDTH = 1200;
+  const SCALE = 2;
+  const MARGIN = 50;
+  const GAP = 20;
+  const COLS = 3;
+  const TILE_W = (WIDTH - MARGIN * 2 - GAP * (COLS - 1)) / COLS;
+  const TILE_H = 170;
+  const PER_PAGE = 18;
 
-  ctx.font = "bold 17px Arial";
-  ctx.fillText(
-    "Chưa ghi nhận",
-    width - 65,
-    y + 23
-  );
+  const images = [];
 
-  ctx.font = "16px Arial";
-  ctx.fillText(
-    data.action === "BOARD"
-      ? "승차 확인 전"
-      : "하차 확인 전",
-    width - 65,
-    y + 46
-  );
-}
+  function makeCanvas(height) {
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH * SCALE;
+    canvas.height = height * SCALE;
 
-    y += rowHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(SCALE, SCALE);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, WIDTH, height);
+
+    return { canvas, ctx };
   }
 
-  // Danh sách theo từng điểm đón
-  stops.forEach(stop => {
-    const completed = stop.completedStudents || [];
-    const pending = stop.pendingStudents || [];
-    const absent = stop.absentStudents || [];
+  function drawCentered(ctx, text, x, y, font, color) {
+    ctx.textAlign = "center";
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(String(text || ""), x, y);
+  }
 
-    // Tiêu đề điểm đón
-    ctx.fillStyle = "#e8f1fb";
-    ctx.fillRect(45, y, width - 90, sectionHeight);
-
-    ctx.textAlign = "left";
+  function drawHeader(ctx, title) {
+    ctx.textAlign = "center";
     ctx.fillStyle = "#17365d";
-    ctx.font = "bold 25px Arial";
+    ctx.font = "bold 38px Arial";
+    ctx.fillText(title, WIDTH / 2, 65);
 
-ctx.fillText(
-  stop.stopName || stop.stopId,
-  65,
-  y + 27
-);
+    ctx.font = "bold 27px Arial";
+    ctx.fillStyle = "#526579";
+    ctx.fillText("통학버스 출결 보고서", WIDTH / 2, 105);
 
-ctx.font = "18px Arial";
-ctx.fillText(
-  "Tổng / 전체: " + stop.total +
-  " | Đã ghi nhận / 확인 완료: " + stop.completed +
-  " | Chưa ghi nhận / 미확인: " + stop.pending +
-" | Đã báo nghỉ / 결석 신고: " + (stop.absent || 0),
-  65,
-  y + 62
-);
+    ctx.font = "bold 30px Arial";
+    ctx.fillStyle = "#17365d";
+    ctx.fillText(data.bus || "", WIDTH / 2, 155);
 
-    y += sectionHeight;
+    ctx.font = "22px Arial";
+    ctx.fillStyle = "#475569";
+    ctx.fillText(
+      sessionLabel + " - " + actionLabel +
+      "  |  " + (data.session === "MORNING" ? "오전" : "오후") +
+      " - " + (data.action === "BOARD" ? "승차" : "하차"),
+      WIDTH / 2,
+      195
+    );
 
-    // Học sinh đã ghi nhận
-    if (completed.length > 0) {
-      ctx.fillStyle = "#e6f4ea";
-      ctx.fillRect(45, y, width - 90, 38);
+    ctx.font = "20px Arial";
+    ctx.fillText(
+      "Ngày / 날짜: " + (data.date || ""),
+      WIDTH / 2,
+      232
+    );
+  }
 
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#287d45";
-      ctx.font = "bold 19px Arial";
-      ctx.fillText(
-  (data.action === "BOARD"
-    ? "ĐÃ LÊN XE / 승차 완료"
-    : "ĐÃ XUỐNG XE / 하차 완료"),
-  65,
-  y + 30
-);
+  function drawFooter(ctx, y) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "17px Arial";
+    ctx.fillText("KIS BUS ATTENDANCE SYSTEM", WIDTH / 2, y);
+  }
 
-      y += 46;
+  // =====================================
+  // ẢNH 1: TỔNG KẾT
+  // =====================================
 
-      completed.forEach((student, index) => {
-        drawStudent(student, index, "DONE", student.checkTime);
-      });
-    }
+  {
+    const height = 850;
+    const { canvas, ctx } = makeCanvas(height);
 
-    // Học sinh chưa ghi nhận
-    if (pending.length > 0) {
-      ctx.fillStyle = "#fff1d6";
-      ctx.fillRect(45, y, width - 90, 38);
+    drawHeader(ctx, "BÁO CÁO ĐIỂM DANH XE BUÝT");
 
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#a56813";
-      ctx.font = "bold 19px Arial";
-      ctx.fillText(
-  (data.action === "BOARD"
-    ? "CHƯA GHI NHẬN LÊN XE / 승차 미확인"
-    : "CHƯA GHI NHẬN XUỐNG XE / 하차 미확인"),
-  65,
-  y + 30
-);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(60, 265, WIDTH - 120, 70);
 
-      y += 46;
+    drawCentered(
+      ctx,
+      "Nhân viên phụ trách / 담당 직원",
+      WIDTH / 2,
+      292,
+      "19px Arial",
+      "#64748b"
+    );
 
-      pending.forEach((student, index) => {
-        drawStudent(student, index, "PENDING", "");
-      });
-    }
-  // Học sinh đã báo nghỉ
-    if (absent.length > 0) {
-      ctx.fillStyle = "#fff4e5";
-      ctx.fillRect(45, y, width - 90, 38);
+    drawCentered(
+      ctx,
+      data.attendantName || "Chưa có thông tin",
+      WIDTH / 2,
+      320,
+      "bold 24px Arial",
+      "#17365d"
+    );
 
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#d97706";
-      ctx.font = "bold 19px Arial";
+    const cards = [
+      { label: "TỔNG HỌC SINH", value: total, color: "#e8eef5", text: "#17365d" },
+      { label: "ĐÃ GHI NHẬN", value: completedCount, color: "#e6f4ea", text: "#287d45" },
+      { label: "CHƯA GHI NHẬN", value: pendingCount, color: "#fff4d6", text: "#a56813" },
+      { label: "ĐÃ BÁO NGHỈ", value: absentCount, color: "#eef0f3", text: "#64748b" }
+    ];
 
-      ctx.fillText(
-        "ĐÃ BÁO NGHỈ / 결석 신고 완료",
-        65,
-        y + 26
-      );
+    const cardW = 510;
+    const cardH = 145;
+    const positions = [
+      [60, 375],
+      [630, 375],
+      [60, 545],
+      [630, 545]
+    ];
 
-      y += 38;
+    cards.forEach((card, i) => {
+      const [x, y] = positions[i];
 
-      absent.forEach((student, index) => {
-        drawStudent(student, index, "ABSENT", "");
-      });
-    }
-    
-    y += 22;
+      ctx.fillStyle = card.color;
+      ctx.fillRect(x, y, cardW, cardH);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = card.text;
+      ctx.font = "bold 48px Arial";
+      ctx.fillText(String(card.value), x + cardW / 2, y + 75);
+
+      ctx.font = "bold 21px Arial";
+      ctx.fillText(card.label, x + cardW / 2, y + 115);
+    });
+
+    // Tiến độ
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(60, 730, WIDTH - 120, 25);
+
+    ctx.fillStyle = "#4b9b70";
+    ctx.fillRect(60, 730, (WIDTH - 120) * progress / 100, 25);
+
+    drawCentered(
+      ctx,
+      "TIẾN ĐỘ HOÀN THÀNH: " + progress + "%",
+      WIDTH / 2,
+      705,
+      "bold 26px Arial",
+      "#287d45"
+    );
+
+    drawFooter(ctx, 815);
+
+    images.push({
+      canvas,
+      name: "KIS_BUS_SUMMARY.png",
+      title: "Ảnh 1 – Tổng kết"
+    });
+  }
+
+  // =====================================
+  // CHUẨN BỊ CÁC NHÓM HỌC SINH
+  // =====================================
+
+  const detailGroups = [];
+
+  stops.forEach(stop => {
+    const groups = [
+      {
+        status: "DONE",
+        title: data.action === "BOARD"
+          ? "ĐÃ LÊN XE / 승차 완료"
+          : "ĐÃ XUỐNG XE / 하차 완료",
+        students: stop.completedStudents || [],
+        bg: "#e8f5ec",
+        color: "#287d45"
+      },
+      {
+        status: "PENDING",
+        title: data.action === "BOARD"
+          ? "CHƯA GHI NHẬN LÊN XE / 승차 미확인"
+          : "CHƯA GHI NHẬN XUỐNG XE / 하차 미확인",
+        students: stop.pendingStudents || [],
+        bg: "#fff5dc",
+        color: "#a56813"
+      },
+      {
+        status: "ABSENT",
+        title: "ĐÃ BÁO NGHỈ / 결석 신고",
+        students: stop.absentStudents || [],
+        bg: "#eef0f3",
+        color: "#64748b"
+      }
+    ];
+
+    groups.forEach(group => {
+      if (group.students.length === 0) return;
+
+      for (let i = 0; i < group.students.length; i += PER_PAGE) {
+        detailGroups.push({
+          stopName: stop.stopName || stop.stopId || "Điểm đón",
+          ...group,
+          students: group.students.slice(i, i + PER_PAGE)
+        });
+      }
+    });
   });
 
-  // Chân báo cáo
-  ctx.fillStyle = "#666666";
-  ctx.textAlign = "center";
-  ctx.font = "17px Arial";
-  ctx.fillText("KIS BUS ATTENDANCE SYSTEM", width / 2, height - 20);
+  // =====================================
+  // ẢNH CHI TIẾT: 3 HỌC SINH / HÀNG
+  // =====================================
 
-  // Xuất PNG độ phân giải cao
-  const image = canvas.toDataURL("image/png");
+  detailGroups.forEach((group, pageIndex) => {
+    const rows = Math.ceil(group.students.length / COLS);
+    const height = 390 + rows * (TILE_H + GAP) + 65;
 
-  // Xem trước
-  const preview = document.createElement("img");
-  preview.src = image;
-  preview.style.width = "100%";
-  preview.style.height = "auto";
-  preview.style.marginTop = "15px";
-  preview.style.border = "1px solid #ddd";
-  resultBox.appendChild(preview);
+    const { canvas, ctx } = makeCanvas(height);
 
-  // Nút chia sẻ
+    drawHeader(ctx, "DANH SÁCH ĐIỂM DANH");
+
+    // Tiêu đề điểm đón
+    ctx.fillStyle = "#eaf0f7";
+    ctx.fillRect(MARGIN, 260, WIDTH - MARGIN * 2, 65);
+
+    drawCentered(
+      ctx,
+      group.stopName,
+      WIDTH / 2,
+      302,
+      "bold 29px Arial",
+      "#17365d"
+    );
+
+    // Tiêu đề trạng thái
+    ctx.fillStyle = group.bg;
+    ctx.fillRect(MARGIN, 340, WIDTH - MARGIN * 2, 55);
+
+    drawCentered(
+      ctx,
+      group.title,
+      WIDTH / 2,
+      376,
+      "bold 23px Arial",
+      group.color
+    );
+
+    group.students.forEach((student, index) => {
+      const col = index % COLS;
+      const row = Math.floor(index / COLS);
+
+      const x = MARGIN + col * (TILE_W + GAP);
+      const y = 420 + row * (TILE_H + GAP);
+
+      // Ô học sinh
+      ctx.fillStyle = group.bg;
+      ctx.fillRect(x, y, TILE_W, TILE_H);
+
+      // Tên học sinh
+      const name = String(student.name || "");
+      let nameFontSize = 29;
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#263445";
+
+      do {
+        ctx.font = "bold " + nameFontSize + "px Arial";
+        if (ctx.measureText(name).width <= TILE_W - 30) break;
+        nameFontSize -= 1;
+      } while (nameFontSize > 19);
+
+      ctx.fillText(name, x + TILE_W / 2, y + 58);
+
+      // Lớp
+      const gradeClass =
+        String(student.grade || "") +
+        (student.className ? " - " + String(student.className) : "");
+
+      ctx.font = "20px Arial";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(
+        gradeClass,
+        x + TILE_W / 2,
+        y + 95
+      );
+
+      // Trạng thái và thời gian
+      if (group.status === "DONE") {
+        ctx.font = "bold 27px Arial";
+        ctx.fillStyle = "#287d45";
+
+        ctx.fillText(
+          (student.checkTime || "Đã ghi nhận") +
+            (student.checkTime ? " ✓" : ""),
+          x + TILE_W / 2,
+          y + 140
+        );
+      } else if (group.status === "PENDING") {
+        ctx.font = "bold 21px Arial";
+        ctx.fillStyle = "#a56813";
+        ctx.fillText(
+          "CHƯA GHI NHẬN",
+          x + TILE_W / 2,
+          y + 140
+        );
+      } else {
+        ctx.font = "bold 21px Arial";
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(
+          "ĐÃ BÁO NGHỈ",
+          x + TILE_W / 2,
+          y + 140
+        );
+      }
+    });
+
+    drawFooter(ctx, height - 25);
+
+    images.push({
+      canvas,
+      name: "KIS_BUS_DETAIL_" + (pageIndex + 1) + ".png",
+      title: "Ảnh chi tiết " + (pageIndex + 1) +
+        " – " + group.stopName
+    });
+  });
+
+  // =====================================
+  // HIỂN THỊ TẤT CẢ ẢNH
+  // =====================================
+
+  images.forEach(item => {
+    const heading = document.createElement("div");
+    heading.textContent = item.title;
+    heading.style.cssText =
+      "font-weight:bold;font-size:18px;margin:20px 0 8px;color:#17365d;";
+
+    resultBox.appendChild(heading);
+
+    const preview = document.createElement("img");
+    preview.src = item.canvas.toDataURL("image/png");
+    preview.style.cssText =
+      "display:block;width:100%;height:auto;border:1px solid #ddd;border-radius:8px;";
+
+    resultBox.appendChild(preview);
+  });
+
+  // =====================================
+  // NÚT CHIA SẺ TẤT CẢ ẢNH
+  // =====================================
+
   const shareButton = document.createElement("button");
   shareButton.textContent = "CHIA SẺ ẢNH";
   shareButton.style.cssText =
-    "width:100%;padding:14px;margin-top:10px;background:#087eaa;color:white;border:0;border-radius:8px;font-weight:bold;";
+    "width:100%;padding:14px;margin-top:16px;background:#087eaa;color:white;border:0;border-radius:8px;font-weight:bold;font-size:17px;";
 
   shareButton.onclick = async function() {
-    const blob = await (await fetch(image)).blob();
-    const file = new File([blob], "KIS_BUS_REPORT.png", {
-      type: "image/png"
-    });
+    try {
+      const files = await Promise.all(
+        images.map(async item => {
+          const blob = await new Promise(resolve =>
+            item.canvas.toBlob(resolve, "image/png")
+          );
 
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({
-        files: [file],
-        title: "Báo cáo điểm danh KIS BUS"
-      });
-    } else {
-      alert("Thiết bị chưa hỗ trợ chia sẻ trực tiếp. Vui lòng lưu ảnh rồi gửi qua Zalo.");
+          return new File([blob], item.name, {
+            type: "image/png"
+          });
+        })
+      );
+
+      if (navigator.canShare && navigator.canShare({ files })) {
+        await navigator.share({
+          files,
+          title: "Báo cáo điểm danh KIS BUS"
+        });
+      } else {
+        alert(
+          "Thiết bị hoặc trình duyệt chưa hỗ trợ chia sẻ nhiều ảnh cùng lúc."
+        );
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        alert("Không thể chia sẻ ảnh: " + error.message);
+      }
     }
   };
 
