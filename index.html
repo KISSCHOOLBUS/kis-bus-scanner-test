@@ -882,7 +882,7 @@ allStudents.sort((a, b) => {
     let statusColor = "#287d45";
 
     if (item.status === "PENDING") {
-      bg = "#fff5dc";
+      bg = "#ffffff";
       statusColor = "#a56813";
     } else if (item.status === "ABSENT") {
       bg = "#eef0f3";
@@ -933,31 +933,8 @@ allStudents.sort((a, b) => {
       y + 89
     );
 
-    // TRẠNG THÁI
-    ctx.font = "bold 22px Arial";
-    ctx.fillStyle = statusColor;
-
-    if (item.status === "DONE") {
-      ctx.fillText(
-        student.checkTime
-          ? student.checkTime + " ✓"
-          : "ĐÃ GHI NHẬN",
-        x + tileW / 2,
-        y + 121
-      );
-    } else if (item.status === "PENDING") {
-      ctx.fillText(
-        "CHƯA GHI NHẬN",
-        x + tileW / 2,
-        y + 121
-      );
-    } else {
-      ctx.fillText(
-        "ĐÃ BÁO NGHỈ",
-        x + tileW / 2,
-        y + 121
-      );
-    }
+     // Không hiển thị trạng thái hoặc giờ điểm danh
+    // Chỉ phân biệt bằng màu nền ô học sinh
   });
 
   // CHÂN ẢNH
