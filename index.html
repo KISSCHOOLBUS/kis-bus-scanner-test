@@ -888,17 +888,16 @@ allStudents.sort((a, b) => {
 
     const student = item.student;
 
-    let bg = "#e8f5ec";
-    let statusColor = "#287d45";
+    let bg = "#e6f4ea";
+let statusColor = "#287d45";
 
-    if (item.status === "PENDING") {
-  bg = "#fff5dc";
-  statusColor = "#a56813";
+if (item.status === "PENDING") {
+  bg = "#eef0f3";
+  statusColor = "#64748b";
+} else if (item.status === "ABSENT") {
+  bg = "#fce8e6";
+  statusColor = "#c62828";
 }
-    } else if (item.status === "ABSENT") {
-      bg = "#eef0f3";
-      statusColor = "#64748b";
-    }
 
     ctx.fillStyle = bg;
     ctx.fillRect(x, y, tileW, TILE_H);
