@@ -892,8 +892,9 @@ allStudents.sort((a, b) => {
     let statusColor = "#287d45";
 
     if (item.status === "PENDING") {
-      bg = "#fff5dc";
-      statusColor = "#a56813";
+  bg = "#fff5dc";
+  statusColor = "#a56813";
+}
     } else if (item.status === "ABSENT") {
       bg = "#eef0f3";
       statusColor = "#64748b";
@@ -926,13 +927,13 @@ allStudents.sort((a, b) => {
       String(student.grade || "") +
       (student.className ? " - " + String(student.className) : "");
 
-    ctx.font = "18px Arial";
-    ctx.fillStyle = "#64748b";
-    ctx.fillText(
-      gradeClass,
-      x + tileW / 2,
-      y + 65
-    );
+    ctx.font = "bold 23px Arial";
+ctx.fillStyle = "#475569";
+ctx.fillText(
+  gradeClass,
+  x + tileW / 2,
+  y + 70
+);
 
     // ĐIỂM ĐÓN
     ctx.font = "16px Arial";
