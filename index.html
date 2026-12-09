@@ -328,6 +328,7 @@ window[recordCallback] = function(record) {
     API_URL +
     "?action=lookup" +
     "&token=" + encodeURIComponent(token) +
+    "&session=" + encodeURIComponent(session) +
     "&callback=" + callbackName;
 
   lookupScript.onerror = function() {
