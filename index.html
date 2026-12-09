@@ -74,16 +74,6 @@
   <option value="ALIGHT">XUỐNG XE</option>
 </select>
 
-
-<button id="startBtn" type="button" onclick="startScanner()">
-    MỞ CAMERA QUÉT QR
-</button>
-      <div id="reader"></div>
-
-<button id="stopBtn" onclick="stopScanner()" hidden>
-  ĐÓNG CAMERA
-</button>
-
 <div id="result" style="
   margin-top:20px;
   padding:14px;
@@ -93,6 +83,15 @@
   line-height:1.7;
   font-size:17px;
 "></div>
+<button id="startBtn" type="button" onclick="startScanner()">
+    MỞ CAMERA QUÉT QR
+</button>
+      <div id="reader"></div>
+
+<button id="stopBtn" onclick="stopScanner()" hidden>
+  ĐÓNG CAMERA
+</button>
+
 <button id="createReportBtn" type="button"
 onclick="createAttendanceReport()"
 style="width:100%; padding:14px; margin-top:12px; background:#16803c; color:white; border:0; border-radius:8px; font-weight:bold;">
