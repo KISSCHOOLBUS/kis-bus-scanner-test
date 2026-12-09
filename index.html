@@ -835,19 +835,29 @@ allStudents.sort((a, b) => {
   const statGap = 12;
   const statW = (WIDTH - MARGIN * 2 - statGap * 3) / 4;
 
-  stats.forEach((stat, i) => {
+   stats.forEach((stat, i) => {
     const x = MARGIN + i * (statW + statGap);
 
     ctx.fillStyle = stat.bg;
-    ctx.fillRect(x, 280, statW, 88);
+    ctx.fillRect(x, 280, statW, 100);
 
     ctx.textAlign = "center";
     ctx.fillStyle = stat.color;
     ctx.font = "bold 32px Arial";
     ctx.fillText(String(stat.value), x + statW / 2, 320);
 
-    ctx.font = "bold 16px Arial";
-    ctx.fillText(stat.label, x + statW / 2, 349);
+    ctx.font = "bold 17px Arial";
+    ctx.fillText(stat.label, x + statW / 2, 348);
+
+    const koreanLabels = [
+      "전체 학생",
+      "확인 완료",
+      "미확인",
+      "결석 신고"
+    ];
+
+    ctx.font = "17px Arial";
+    ctx.fillText(koreanLabels[i], x + statW / 2, 371);
   });
 
   // TIẾN ĐỘ
@@ -882,7 +892,7 @@ allStudents.sort((a, b) => {
     let statusColor = "#287d45";
 
     if (item.status === "PENDING") {
-      bg = "#ffffff";
+      bg = "#fff5dc";
       statusColor = "#a56813";
     } else if (item.status === "ABSENT") {
       bg = "#eef0f3";
@@ -894,7 +904,7 @@ allStudents.sort((a, b) => {
 
     // TÊN HỌC SINH - CHỮ LỚN
     const name = String(student.name || "");
-    let fontSize = 30;
+    let fontSize = 42;
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#263445";
@@ -903,12 +913,12 @@ allStudents.sort((a, b) => {
       ctx.font = "bold " + fontSize + "px Arial";
       if (ctx.measureText(name).width <= tileW - 24) break;
       fontSize--;
-    } while (fontSize > 21);
+    } while (fontSize > 28);
 
     ctx.fillText(
       name,
       x + tileW / 2,
-      y + 38
+      y + 48
     );
 
     // LỚP
