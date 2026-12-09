@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KIS BUS - Quét QR</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      margin: 0;
+      padding: 20px;
+      color: #263238;
+    }
+    .container {
+      max-width: 480px;
+      margin: auto;
+      background: white;
+      padding: 24px;
+      border-radius: 16px;
+      text-align: center;
+    }
+    h2 { color: #1769aa; }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 9px;
+      background: #1769aa;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    #reader {
+      width: 100%;
+      margin-top: 20px;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f0f4f8;
+      border-radius: 9px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>KIS BUS</h2>
+    <p>HỆ THỐNG QUÉT MÃ QR HỌC SINH</p>
+    <div style="text-align:left; margin-top:20px;">
+
+  <label><b>CHỌN XE BUÝT</b></label>
+<select id="busSelect" onchange="refreshAttendanceStats()" style="width:100%; padding:12px; margin:8px 0 16px;">
+  <option value="">Đang tải danh sách xe...</option>
+</select>
+
+<div id="attendantName" style="display:none; margin-bottom:16px;">
+  Chưa chọn xe
+</div>
+
+<label><b>CHỌN BUỔI</b></label>
+<select id="sessionSelect" onchange="refreshAttendanceStats()" style="width:100%; padding:12px; margin-bottom:16px;">
+  <option value="MORNING">BUỔI SÁNG</option>
+  <option value="AFTERNOON">BUỔI CHIỀU</option>
+</select>
+
+
+<label><b>LƯỢT ĐIỂM DANH</b></label>
+<select id="actionSelect" onchange="refreshAttendanceStats()" style="width:100%; padding:12px; margin-bottom:16px;">
+  <option value="BOARD">LÊN XE</option>
+  <option value="ALIGHT">XUỐNG XE</option>
+</select>
+
+
+<button id="startBtn" type="button" onclick="startScanner()">
+    MỞ CAMERA QUÉT QR
+</button>
+      <div id="reader"></div>
+
+<button id="stopBtn" onclick="stopScanner()" hidden>
+  ĐÓNG CAMERA
+</button>
+
+<div id="result" style="
+  margin-top:20px;
+  padding:14px;
+  background:#f1f5f9;
+  border-radius:10px;
+  white-space:pre-line;
+  line-height:1.7;
+  font-size:17px;
+"></div>
+<button id="createReportBtn" type="button"
+onclick="createAttendanceReport()"
+style="width:100%; padding:14px; margin-top:12px; background:#16803c; color:white; border:0; border-radius:8px; font-weight:bold;">
+    TẠO ẢNH BÁO CÁO
+</button>
+
+<div id="reportResult" style="margin-top:16px;"></div>
+<div id="studentList" style="margin-top:24px;"></div>
+
+<div id="attendanceStats" style="margin:20px 0; padding:16px; border:1px solid #ddd; border-radius:12px; display:none;">
+  <h3 id="statsTitle" style="margin:0 0 12px;">THỐNG KÊ ĐIỂM DANH</h3>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+  <div style="padding:12px; background:#e8f5e9; border-radius:8px;">
+    <div style="font-size:24px; font-weight:bold;" id="statsBoarded">0</div>
+    <div id="statsCompletedLabel">Đã lên xe</div>
+  </div>
+  <div style="padding:12px; background:#fff8e1; border-radius:8px;">
+    <div style="font-size:24px; font-weight:bold;" id="statsNotBoarded">0</div>
+    <div id="statsPendingLabel">Chưa lên xe</div>
+  </div>
+    <div style="padding:12px; background:#fff3e0; border-radius:8px;">
+    <div style="font-size:24px; font-weight:bold;" id="statsAbsent">0</div>
+    <div>Đã báo nghỉ / 결석 신고</div>
+  </div>
+  <div style="padding:12px; background:#e3f2fd; border-radius:8px;">
+    <div style="font-size:24px; font-weight:bold;" id="statsTotal">0</div>
+    <div>Tổng học sinh</div>
+  </div>
+</div>
+</div>
+      <div id="stopDetails" style="display:none; margin-top:20px; text-align:left;">
+  <h3 style="margin-bottom:12px;">DANH SÁCH HỌC SINH THEO ĐIỂM ĐÓN</h3>
+  <div id="stopDetailsContent"></div>
+</div>
+      
+  </div>
+
+  <script>
+    let scanner = null;
+let isProcessingQR = false;
+let lastScannedToken = "";
+let lastScannedAt = 0;
+    const API_URL = "https://script.google.com/macros/s/AKfycbwt7CyX-J09BjUEB3e8nGLtl1VfrZb5lfnhrGj0GUPlfAOoqtXc2_XuqA13WhV4oYYPAg/exec";
+
+function loadBusAttendants() {
+  const callbackName = "handleBusAttendants";
+
+  window[callbackName] = function(data) {
+    const select = document.getElementById("busSelect");
+    select.innerHTML = '<option value="">-- Chọn xe --</option>';
+
+    data.forEach(item => {
+      const option = document.createElement("option");
+      option.value = item.bus;
+      option.textContent = item.bus + " – " + item.attendantName;
+      option.dataset.attendantId = item.attendantId;
+      option.dataset.attendantName = item.attendantName;
+      select.appendChild(option);
+    });
+  };
+
+  const script = document.createElement("script");
+  script.src = API_URL + "?action=getBusAttendants&callback=" + callbackName;
+  document.body.appendChild(script);
+}
+
+document.getElementById("busSelect").addEventListener("change", function() {
+  const selected = this.options[this.selectedIndex];
+  document.getElementById("attendantName").textContent =
+    selected.dataset.attendantName || "Chưa chọn xe";
+});
+
+loadBusAttendants();
+    
+
+function lookupStudent(token) {
+  const result = document.getElementById("result");
+
+  const busSelect = document.getElementById("busSelect");
+  const session = document.getElementById("sessionSelect").value;
+  const action = document.getElementById("actionSelect").value;
+  const selected = busSelect.options[busSelect.selectedIndex];
+  const busNumber = busSelect.value;
+  const attendantId = selected.dataset.attendantId;
+
+  let finished = false;
+  let lookupTimer;
+  let recordTimer;
+
+  let lookupScript;
+  let recordScript;
+
+  const callbackName = "handleQRLookup_" + Date.now();
+  const recordCallback = "handleAttendance_" + Date.now();
+
+  function finish(message) {
+    if (finished) return;
+    finished = true;
+
+    clearTimeout(lookupTimer);
+    clearTimeout(recordTimer);
+
+    delete window[callbackName];
+    delete window[recordCallback];
+
+    if (lookupScript) lookupScript.remove();
+    if (recordScript) recordScript.remove();
+
+    if (message) {
+      result.textContent = message;
+    }
+
+    isProcessingQR = false;
+  }
+
+  if (!busNumber || !attendantId) {
+    finish("Vui lòng chọn xe buýt có nhân viên phụ trách.");
+    return;
+  }
+
+  window[callbackName] = function(data) {
+    if (finished) return;
+
+    clearTimeout(lookupTimer);
+    delete window[callbackName];
+
+    if (lookupScript) lookupScript.remove();
+
+    if (!data || !data.success) {
+      finish(data?.message || "Không tìm thấy học sinh.");
+      return;
+    }
+
+    const studentName =
+  data.student.name + " " +
+  data.student.grade + "-" +
+  data.student.className;
+
+function showStudentCard(statusText, statusColor, statusBg) {
+  result.innerHTML = "";
+
+  const card = document.createElement("div");
+  card.style.cssText =
+    "padding:14px; background:#f1f5f9; border-radius:10px;";
+
+  const name = document.createElement("div");
+  name.textContent = studentName;
+  name.style.cssText =
+    "font-size:20px; font-weight:bold; margin-bottom:10px;";
+
+  const bus = document.createElement("div");
+  bus.textContent = data.student.bus;
+  bus.style.cssText =
+    "font-size:17px; margin-bottom:8px;";
+
+  const stop = document.createElement("div");
+  stop.textContent = data.student.stop;
+  stop.style.cssText =
+    "font-size:17px; margin-bottom:14px;";
+
+  const status = document.createElement("div");
+  status.textContent = statusText;
+  status.style.cssText =
+    "display:inline-block; padding:6px 10px; border-radius:6px;" +
+    "font-size:14px; font-weight:bold;" +
+    "color:" + statusColor + "; background:" + statusBg + ";";
+
+  card.appendChild(name);
+  card.appendChild(bus);
+  card.appendChild(stop);
+  card.appendChild(status);
+
+  result.appendChild(card);
+}
+
+showStudentCard(
+  "ĐANG GHI NHẬN ĐIỂM DANH...",
+  "#1769aa",
+  "#e3f2fd"
+);
+
+window[recordCallback] = function(record) {
+  if (finished) return;
+
+  if (record && record.success) {
+    showStudentCard(
+      "✓ ĐÃ ĐIỂM DANH THÀNH CÔNG",
+      "#218447",
+      "#e6f4ea"
+    );
+
+    updateAttendanceStats(busNumber, session, action);
+    finish();
+
+  } else {
+    showStudentCard(
+      "✕ KHÔNG GHI ĐƯỢC: " +
+      (record?.message || "Vui lòng kiểm tra lại."),
+      "#c62828",
+      "#ffebee"
+    );
+
+    finish();
+  }
+};
+
+    recordScript = document.createElement("script");
+
+    recordScript.src =
+      API_URL +
+      "?action=recordAttendance" +
+      "&token=" + encodeURIComponent(token) +
+      "&session=" + encodeURIComponent(session) +
+      "&attendanceAction=" + encodeURIComponent(action) +
+      "&attendantId=" + encodeURIComponent(attendantId) +
+      "&busNumber=" + encodeURIComponent(busNumber) +
+      "&callback=" + recordCallback;
+
+    recordScript.onerror = function() {
+      finish(studentInfo + "\n\nLỗi kết nối hệ thống điểm danh.");
+    };
+
+    recordTimer = setTimeout(function() {
+      finish(studentInfo + "\n\nHệ thống ghi nhận quá lâu. Vui lòng kiểm tra lại.");
+    }, 15000);
+
+    document.body.appendChild(recordScript);
+  };
+
+  lookupScript = document.createElement("script");
+
+  lookupScript.src =
+    API_URL +
+    "?action=lookup" +
+    "&token=" + encodeURIComponent(token) +
+    "&callback=" + callbackName;
+
+  lookupScript.onerror = function() {
+    finish("Không tải được dữ liệu từ Apps Script.");
+  };
+
+  lookupTimer = setTimeout(function() {
+    finish("Tra cứu học sinh quá lâu. Vui lòng thử lại.");
+  }, 15000);
+
+  document.body.appendChild(lookupScript);
+}
+   function updateAttendanceStats(busNumber, session, action) {
+  const callbackName = "handleAttendanceStats";
+
+  window[callbackName] = function(data) {
+    const box = document.getElementById("attendanceStats");
+
+    if (!data || !data.success) {
+      box.style.display = "none";
+      return;
+    }
+
+    document.getElementById("statsTitle").textContent =
+  "THỐNG KÊ - " + data.bus + " - " +
+  (data.session === "MORNING" ? "BUỔI SÁNG" : "BUỔI CHIỀU");
+
+document.getElementById("statsCompletedLabel").textContent =
+  action === "BOARD" ? "Đã lên xe" : "Đã xuống xe";
+
+document.getElementById("statsPendingLabel").textContent =
+  action === "BOARD" ? "Chưa lên xe" : "Chưa xuống xe";
+
+
+document.getElementById("statsBoarded").textContent = data.completed;
+document.getElementById("statsNotBoarded").textContent = data.pending;
+document.getElementById("statsTotal").textContent = data.total;
+document.getElementById("statsAbsent").textContent = data.absent || 0;
+
+    box.style.display = "block";
+    refreshStopDetails();
+
+    delete window[callbackName];
+  };
+
+  const script = document.createElement("script");
+
+  script.src = API_URL +
+  "?action=stats" +
+  "&bus=" + encodeURIComponent(busNumber) +
+  "&session=" + encodeURIComponent(session) +
+  "&actionType=" + encodeURIComponent(action) +
+  "&callback=" + callbackName;
+
+  script.onerror = function() {
+    document.getElementById("attendanceStats").style.display = "none";
+    delete window[callbackName];
+  };
+
+  document.body.appendChild(script);
+}
+    function refreshStopDetails() {
+  const bus = document.getElementById("busSelect").value;
+  const session = document.getElementById("sessionSelect").value;
+  const action = document.getElementById("actionSelect").value;
+
+  const box = document.getElementById("stopDetails");
+  const content = document.getElementById("stopDetailsContent");
+
+  if (!bus) {
+    box.style.display = "none";
+    return;
+  }
+
+  const callbackName = "handleStopDetails_" + Date.now();
+
+  window[callbackName] = function(data) {
+    delete window[callbackName];
+
+    if (!data || !data.success) {
+      content.textContent = "Không tải được danh sách điểm đón.";
+      return;
+    }
+
+    content.innerHTML = "";
+
+    data.stops.forEach(stop => {
+      const section = document.createElement("div");
+      section.style.cssText =
+        "border:1px solid #ddd; border-radius:10px; padding:12px; margin-bottom:12px;";
+
+      section.innerHTML = `
+        <h3>${stop.stopName}</h3>
+        <p>Tổng: ${stop.total} học sinh</p>
+        <p>Đã ghi nhận: ${stop.completed}</p>
+        <p>Chưa ghi nhận: ${stop.pending}</p>
+        <p>Đã báo nghỉ: ${stop.absent || 0}</p>
+      `;
+
+      const list = document.createElement("div");
+
+      stop.pendingStudents.forEach(student => {
+  const item = document.createElement("div");
+
+  item.style.cssText =
+    "padding:8px 0; border-bottom:1px solid #eee;";
+
+  const info = document.createElement("span");
+
+  info.textContent =
+    student.name + " " + student.grade +
+    "-" + student.className;
+
+  item.appendChild(info);
+
+  if (student.parentPhone) {
+    const phone = document.createElement("a");
+
+    phone.href = "tel:" + student.parentPhone;
+    phone.textContent = " 📞 GỌI PHỤ HUYNH";
+    phone.style.cssText =
+      "margin-left:10px; color:#2563eb; font-weight:bold; text-decoration:none;";
+
+    item.appendChild(phone);
+  } else {
+    const noPhone = document.createElement("span");
+    noPhone.textContent = " (Chưa có SĐT)";
+    noPhone.style.color = "#999";
+    item.appendChild(noPhone);
+  }
+
+  list.appendChild(item);
+});
+// DANH SÁCH HỌC SINH ĐÃ BÁO NGHỈ
+if (stop.absentStudents && stop.absentStudents.length > 0) {
+  const absentTitle = document.createElement("div");
+
+  absentTitle.textContent = "🟠 ĐÃ BÁO NGHỈ / 결석 신고 완료";
+  absentTitle.style.cssText =
+    "font-weight:bold; color:#d97706; margin-top:12px; padding:8px 0;";
+
+  list.appendChild(absentTitle);
+
+  stop.absentStudents.forEach(student => {
+    const item = document.createElement("div");
+
+    item.style.cssText =
+      "padding:8px 0; border-bottom:1px solid #eee; color:#d97706;";
+
+    const info = document.createElement("span");
+
+    info.textContent =
+      student.name + " " + student.grade +
+      "-" + student.className + " (Đã báo nghỉ)";
+
+    item.appendChild(info);
+
+    if (student.absenceReason) {
+      const reason = document.createElement("div");
+      reason.textContent = "Lý do: " + student.absenceReason;
+      reason.style.cssText =
+        "font-size:12px; color:#777; margin-top:3px;";
+      item.appendChild(reason);
+    }
+
+    list.appendChild(item);
+  });
+}
+      section.appendChild(list);
+      content.appendChild(section);
+    });
+
+    box.style.display = "block";
+  };
+
+  const script = document.createElement("script");
+
+  script.src = API_URL +
+    "?action=report" +
+    "&bus=" + encodeURIComponent(bus) +
+    "&session=" + encodeURIComponent(session) +
+    "&actionType=" + encodeURIComponent(action) +
+    "&callback=" + callbackName;
+
+  script.onerror = function() {
+    delete window[callbackName];
+    content.textContent = "Lỗi kết nối dữ liệu điểm đón.";
+  };
+
+  document.body.appendChild(script);
+}
+    function refreshAttendanceStats() {
+  const bus = document.getElementById("busSelect").value;
+  const session = document.getElementById("sessionSelect").value;
+  const action = document.getElementById("actionSelect").value;
+
+  if (!bus) {
+    document.getElementById("attendanceStats").style.display = "none";
+    return;
+  }
+
+  updateAttendanceStats(bus, session, action);
+}
+    async function startScanner() {
+  const result = document.getElementById("result");
+
+  try {
+    result.textContent = "Đang mở camera...";
+    isProcessingQR = false;
+    lastScannedToken = "";
+    lastScannedAt = 0;
+
+    scanner = new Html5Qrcode("reader");
+
+    await scanner.start(
+      { facingMode: "environment" },
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 250 }
+      },
+      (decodedText) => {
+        if (isProcessingQR) return;
+
+        const now = Date.now();
+
+        // Tránh đọc lặp cùng một mã QR liên tiếp
+        if (
+          decodedText === lastScannedToken &&
+          now - lastScannedAt < 3000
+        ) {
+          return;
+        }
+
+        isProcessingQR = true;
+        lastScannedToken = decodedText;
+        lastScannedAt = now;
+
+        result.textContent = "Đang tìm thông tin học sinh...";
+
+        lookupStudent(decodedText);
+      }
+    );
+
+    document.getElementById("startBtn").hidden = true;
+    document.getElementById("stopBtn").hidden = false;
+
+    result.textContent =
+      "Camera đang hoạt động. Hãy đưa mã QR vào khung hình.";
+
+  } catch (error) {
+    isProcessingQR = false;
+    result.textContent = "Không mở được camera: " + error;
+  }
+}
+
+    async function stopScanner() {
+      if (scanner && scanner.isScanning) {
+        await scanner.stop();
+        scanner.clear();
+      }
+      isProcessingQR = false;
+
+      document.getElementById("startBtn").hidden = false;
+      document.getElementById("stopBtn").hidden = true;
+    }
+    function createAttendanceReport() {
+  const bus = document.getElementById("busSelect").value;
+  const session = document.getElementById("sessionSelect").value;
+  const action = document.getElementById("actionSelect").value;
+
+  if (!bus) {
+    alert("Vui lòng chọn xe buýt!");
+    return;
+  }
+
+  const btn = document.getElementById("createReportBtn");
+  const resultBox = document.getElementById("reportResult");
+
+  btn.disabled = true;
+  btn.textContent = "ĐANG TẠO BÁO CÁO...";
+  resultBox.textContent = "Đang lấy dữ liệu học sinh...";
+
+  const callbackName = "handleBusReport_" + Date.now();
+  const script = document.createElement("script");
+
+  let finished = false;
+
+  function finish(message) {
+    if (finished) return;
+    finished = true;
+
+    delete window[callbackName];
+    clearTimeout(timeoutId);
+
+    btn.disabled = false;
+    btn.textContent = "TẠO ẢNH BÁO CÁO";
+
+    if (message) {
+      resultBox.textContent = message;
+    }
+
+    script.remove();
+  }
+
+  window[callbackName] = function(data) {
+    if (finished) return;
+
+    finish();
+
+    if (!data || !data.success) {
+      resultBox.textContent =
+        data?.message || "Không lấy được dữ liệu báo cáo.";
+      return;
+    }
+
+    try {
+      renderAttendanceReport(data);
+    } catch (error) {
+  console.error("Lỗi tạo báo cáo:", error);
+  resultBox.textContent =
+    "Lỗi tạo ảnh: " + (error.message || error);
+}
+  };
+
+  script.src = API_URL +
+    "?action=report" +
+    "&bus=" + encodeURIComponent(bus) +
+    "&session=" + encodeURIComponent(session) +
+    "&actionType=" + encodeURIComponent(action) +
+    "&callback=" + callbackName;
+
+  script.onload = function() {
+    if (!finished) {
+      finish("Máy chủ đã phản hồi nhưng không nhận được dữ liệu báo cáo.");
+    }
+  };
+
+  script.onerror = function() {
+    finish("Không kết nối được máy chủ báo cáo.");
+  };
+
+  const timeoutId = setTimeout(function() {
+    finish("Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
+  }, 15000);
+
+  document.body.appendChild(script);
+}
+    
+function renderAttendanceReport(data) {
+   const resultBox = document.getElementById("reportResult");
+  resultBox.innerHTML = "";
+  
+  const actionLabel = data.action === "BOARD" ? "LÊN XE" : "XUỐNG XE";
+  const sessionLabel = data.session === "MORNING" ? "BUỔI SÁNG" : "BUỔI CHIỀU";
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  // Tăng độ phân giải ảnh xuất
+  const width = 1200;
+const scale = 1.5;
+  const rowHeight = 60;
+  const sectionHeight = 84;
+const headerHeight = 410;
+  const footerHeight = 55;
+
+  const stops = data.stops || [];
+
+  // Tính chiều cao theo số học sinh thực tế
+  let contentHeight = 0;
+
+stops.forEach(stop => {
+  const completed = stop.completedStudents || [];
+  const pending = stop.pendingStudents || [];
+  const absent = stop.absentStudents || [];
+
+  contentHeight += sectionHeight;
+
+  if (completed.length > 0) {
+    contentHeight += 46;
+    contentHeight += completed.length * rowHeight;
+  }
+
+  if (pending.length > 0) {
+    contentHeight += 46;
+    contentHeight += pending.length * rowHeight;
+  }
+
+  if (absent.length > 0) {
+    contentHeight += 38;
+    contentHeight += absent.length * rowHeight;
+  }
+
+  contentHeight += 22;
+});
+
+  const height = headerHeight + contentHeight + footerHeight;
+
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+
+  canvas.style.width = "100%";
+  canvas.style.height = "auto";
+
+  ctx.scale(scale, scale);
+
+  // Nền
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  let y = 55;
+
+  // Tiêu đề song ngữ
+ctx.fillStyle = "#17365d";
+ctx.textAlign = "center";
+ctx.font = "bold 34px Arial";
+ctx.fillText("BÁO CÁO ĐIỂM DANH XE BUÝT", width / 2, y);
+
+y += 35;
+ctx.font = "bold 27px Arial";
+ctx.fillText("통학버스 출결 보고서", width / 2, y);
+
+y += 48;
+ctx.font = "bold 28px Arial";
+ctx.fillText(data.bus, width / 2, y);
+
+y += 42;
+ctx.font = "21px Arial";
+ctx.fillText(
+  sessionLabel + " - " + actionLabel +
+  "  |  " +
+  (data.session === "MORNING" ? "오전" : "오후") +
+  " - " +
+  (data.action === "BOARD" ? "승차" : "하차"),
+  width / 2,
+  y
+);
+
+y += 34;
+ctx.font = "20px Arial";
+ctx.fillText("Ngày / 날짜: " + data.date, width / 2, y);
+
+y += 34;
+ctx.fillText(
+  "Nhân viên phụ trách / 담당 직원: " +
+  (data.attendantName || "Chưa có thông tin"),
+  width / 2,
+  y
+);
+
+  // Tổng kết
+  y += 58;
+  ctx.fillStyle = "#e8f1fb";
+  ctx.fillRect(40, y - 30, width - 80, 76);
+
+  ctx.fillStyle = "#17365d";
+  ctx.font = "bold 23px Arial";
+  ctx.fillText(
+  "Tổng / 전체: " + data.total +
+  "     Đã ghi nhận / 확인 완료: " + data.completed +
+  "     Chưa ghi nhận / 미확인: " + data.pending,
+  width / 2,
+  y + 16
+);
+
+  y += 75;
+
+  // Vẽ từng học sinh
+  function drawStudent(student, index, status, checkTime) {
+    ctx.fillStyle = index % 2 === 0 ? "#ffffff" : "#f3f6fa";
+    ctx.fillRect(45, y, width - 90, rowHeight);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#222222";
+    ctx.font = "21px Arial";
+
+    const gradeClass =
+      String(student.grade || "") + "-" +
+      String(student.className || "");
+
+    const studentText =
+      (index + 1) + ". " +
+      student.name + " " + gradeClass;
+
+    ctx.fillText(studentText, 65, y + 30);
+
+    ctx.textAlign = "right";
+
+    if (status === "DONE") {
+  ctx.fillStyle = "#218447";
+  ctx.font = "bold 19px Arial";
+  ctx.fillText(
+    checkTime || "Đã ghi nhận",
+    width - 65,
+    y + 29
+  );
+
+} else if (status === "ABSENT") {
+  ctx.fillStyle = "#d97706";
+  ctx.font = "bold 19px Arial";
+  ctx.fillText(
+    "Đã báo nghỉ",
+    width - 65,
+    y + 29
+  );
+
+} else {
+  ctx.fillStyle = "#c17a16";
+  ctx.textAlign = "right";
+
+  ctx.font = "bold 17px Arial";
+  ctx.fillText(
+    "Chưa ghi nhận",
+    width - 65,
+    y + 23
+  );
+
+  ctx.font = "16px Arial";
+  ctx.fillText(
+    data.action === "BOARD"
+      ? "승차 확인 전"
+      : "하차 확인 전",
+    width - 65,
+    y + 46
+  );
+}
+
+    y += rowHeight;
+  }
+
+  // Danh sách theo từng điểm đón
+  stops.forEach(stop => {
+    const completed = stop.completedStudents || [];
+    const pending = stop.pendingStudents || [];
+    const absent = stop.absentStudents || [];
+
+    // Tiêu đề điểm đón
+    ctx.fillStyle = "#e8f1fb";
+    ctx.fillRect(45, y, width - 90, sectionHeight);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#17365d";
+    ctx.font = "bold 25px Arial";
+
+ctx.fillText(
+  stop.stopName || stop.stopId,
+  65,
+  y + 27
+);
+
+ctx.font = "18px Arial";
+ctx.fillText(
+  "Tổng / 전체: " + stop.total +
+  " | Đã ghi nhận / 확인 완료: " + stop.completed +
+  " | Chưa ghi nhận / 미확인: " + stop.pending +
+" | Đã báo nghỉ / 결석 신고: " + (stop.absent || 0),
+  65,
+  y + 62
+);
+
+    y += sectionHeight;
+
+    // Học sinh đã ghi nhận
+    if (completed.length > 0) {
+      ctx.fillStyle = "#e6f4ea";
+      ctx.fillRect(45, y, width - 90, 38);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#287d45";
+      ctx.font = "bold 19px Arial";
+      ctx.fillText(
+  (data.action === "BOARD"
+    ? "ĐÃ LÊN XE / 승차 완료"
+    : "ĐÃ XUỐNG XE / 하차 완료"),
+  65,
+  y + 30
+);
+
+      y += 46;
+
+      completed.forEach((student, index) => {
+        drawStudent(student, index, "DONE", student.checkTime);
+      });
+    }
+
+    // Học sinh chưa ghi nhận
+    if (pending.length > 0) {
+      ctx.fillStyle = "#fff1d6";
+      ctx.fillRect(45, y, width - 90, 38);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#a56813";
+      ctx.font = "bold 19px Arial";
+      ctx.fillText(
+  (data.action === "BOARD"
+    ? "CHƯA GHI NHẬN LÊN XE / 승차 미확인"
+    : "CHƯA GHI NHẬN XUỐNG XE / 하차 미확인"),
+  65,
+  y + 30
+);
+
+      y += 46;
+
+      pending.forEach((student, index) => {
+        drawStudent(student, index, "PENDING", "");
+      });
+    }
+  // Học sinh đã báo nghỉ
+    if (absent.length > 0) {
+      ctx.fillStyle = "#fff4e5";
+      ctx.fillRect(45, y, width - 90, 38);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#d97706";
+      ctx.font = "bold 19px Arial";
+
+      ctx.fillText(
+        "ĐÃ BÁO NGHỈ / 결석 신고 완료",
+        65,
+        y + 26
+      );
+
+      y += 38;
+
+      absent.forEach((student, index) => {
+        drawStudent(student, index, "ABSENT", "");
+      });
+    }
+    
+    y += 22;
+  });
+
+  // Chân báo cáo
+  ctx.fillStyle = "#666666";
+  ctx.textAlign = "center";
+  ctx.font = "17px Arial";
+  ctx.fillText("KIS BUS ATTENDANCE SYSTEM", width / 2, height - 20);
+
+  // Xuất PNG độ phân giải cao
+  const image = canvas.toDataURL("image/png");
+
+  // Xem trước
+  const preview = document.createElement("img");
+  preview.src = image;
+  preview.style.width = "100%";
+  preview.style.height = "auto";
+  preview.style.marginTop = "15px";
+  preview.style.border = "1px solid #ddd";
+  resultBox.appendChild(preview);
+
+  // Nút chia sẻ
+  const shareButton = document.createElement("button");
+  shareButton.textContent = "CHIA SẺ ẢNH";
+  shareButton.style.cssText =
+    "width:100%;padding:14px;margin-top:10px;background:#087eaa;color:white;border:0;border-radius:8px;font-weight:bold;";
+
+  shareButton.onclick = async function() {
+    const blob = await (await fetch(image)).blob();
+    const file = new File([blob], "KIS_BUS_REPORT.png", {
+      type: "image/png"
+    });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: "Báo cáo điểm danh KIS BUS"
+      });
+    } else {
+      alert("Thiết bị chưa hỗ trợ chia sẻ trực tiếp. Vui lòng lưu ảnh rồi gửi qua Zalo.");
+    }
+  };
+
+  resultBox.appendChild(shareButton);
+}
+  </script>
+</body>
+</html>
