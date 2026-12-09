@@ -684,9 +684,9 @@ function renderAttendanceReport(data) {
   const WIDTH = 1200;
   const SCALE = 1.5;
   const MARGIN = 40;
-  const COLS = 3;
-  const GAP = 14;
-  const TILE_H = 135;
+  const COLS = 4;
+  const GAP = 12;
+  const TILE_H = 125;
 
   const stops = data.stops || [];
 
@@ -722,6 +722,38 @@ function renderAttendanceReport(data) {
       });
     });
   });
+  // SẮP XẾP: ĐÃ ĐIỂM DANH TRƯỚC, CHƯA ĐIỂM DANH CUỐI
+const statusOrder = {
+  DONE: 1,
+  ABSENT: 2,
+  PENDING: 3
+};
+
+function timeToSeconds(time) {
+  if (!time) return 999999;
+
+  const parts = String(time).split(":").map(Number);
+
+  if (parts.length < 2 || parts.some(isNaN)) return 999999;
+
+  return parts[0] * 3600 +
+         parts[1] * 60 +
+         (parts[2] || 0);
+}
+
+allStudents.sort((a, b) => {
+  const orderA = statusOrder[a.status];
+  const orderB = statusOrder[b.status];
+
+  if (orderA !== orderB) return orderA - orderB;
+
+  if (a.status === "DONE") {
+    return timeToSeconds(a.student.checkTime) -
+           timeToSeconds(b.student.checkTime);
+  }
+
+  return 0;
+});
 
   const total = Number(data.total || allStudents.length);
   const completed = Number(data.completed || 0);
@@ -862,7 +894,7 @@ function renderAttendanceReport(data) {
 
     // TÊN HỌC SINH - CHỮ LỚN
     const name = String(student.name || "");
-    let fontSize = 36;
+    let fontSize = 30;
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#263445";
@@ -871,7 +903,7 @@ function renderAttendanceReport(data) {
       ctx.font = "bold " + fontSize + "px Arial";
       if (ctx.measureText(name).width <= tileW - 24) break;
       fontSize--;
-    } while (fontSize > 20);
+    } while (fontSize > 21);
 
     ctx.fillText(
       name,
