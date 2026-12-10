@@ -76,17 +76,24 @@
 
 <div id="result" style="
   margin-top:20px;
+  height:210px;
+  box-sizing:border-box;
   padding:14px;
   background:#f1f5f9;
   border-radius:10px;
   white-space:pre-line;
   line-height:1.7;
   font-size:17px;
+  overflow-y:auto;
 "></div>
 <button id="startBtn" type="button" onclick="startScanner()">
     MỞ CAMERA QUÉT QR
 </button>
-      <div id="reader"></div>
+      <div id="reader" style="
+  width:280px;
+  max-width:100%;
+  margin:0 auto;
+"></div>
 
 <button id="stopBtn" onclick="stopScanner()" hidden>
   ĐÓNG CAMERA
