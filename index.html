@@ -43,8 +43,8 @@
   background: transparent;
   border-radius: 0;
   overflow-wrap: anywhere;
-  height: auto !important;
-  min-height: 0 !important;
+  height:150px; !important;
+  min-height:150px; !important;
 }
   </style>
 </head>
@@ -77,17 +77,14 @@
 </select>
 
 <div id="result" style="
-  margin-top:10px;
-  height:120px;
-  min-height:120px;
+  margin-top:20px;
+  height:325px;
+  min-height:325px;
   box-sizing:border-box;
   padding:0;
   background:transparent;
   border-radius:0;
-  white-space:pre-line;
-  line-height:1.4;
-  font-size:17px;
-  overflow:visible;
+  overflow:hidden;
 "></div>
 <button id="startBtn" type="button" onclick="startScanner()">
     MỞ CAMERA QUÉT QR
@@ -252,9 +249,9 @@ function showStudentCard(statusText, statusColor, statusBg) {
   result.innerHTML = "";
 
   const card = document.createElement("div");
-  card.style.cssText =
-    "padding:8px 10px; background:#f1f5f9; border-radius:8px;" +
-    "line-height:1.4;";
+card.style.cssText =
+  "padding:8px 10px; background:#f1f5f9; border-radius:8px;" +
+  "line-height:1.4; box-sizing:border-box;";
 
   // Dòng 1: Tên học sinh - Bus
   const nameBus = document.createElement("div");
