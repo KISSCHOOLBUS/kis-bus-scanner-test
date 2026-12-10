@@ -90,12 +90,12 @@
     MỞ CAMERA QUÉT QR
 </button>
       <div id="reader-wrapper" style="
+  display:none;
   width:280px;
-  height:0;
+  height:280px;
   margin:0 auto;
   position:relative;
   overflow:hidden;
-  transition:height 0.25s ease;
 ">
   <div id="reader" style="
     width:280px;
@@ -550,7 +550,7 @@ if (stop.absentStudents && stop.absentStudents.length > 0) {
   const result = document.getElementById("result");
 
   try {
-    document.getElementById("reader-wrapper").style.height = "280px";
+    document.getElementById("reader-wrapper").style.display = "block";
     result.textContent = "Đang mở camera...";
     isProcessingQR = false;
     lastScannedToken = "";
@@ -595,7 +595,7 @@ if (stop.absentStudents && stop.absentStudents.length > 0) {
 
   } catch (error) {
   isProcessingQR = false;
-  document.getElementById("reader-wrapper").style.height = "0";
+  document.getElementById("reader-wrapper").style.display = "none";
   result.textContent = "Không mở được camera: " + error;
 }
 }
@@ -605,7 +605,7 @@ if (stop.absentStudents && stop.absentStudents.length > 0) {
         await scanner.stop();
         scanner.clear();
       }
-      document.getElementById("reader-wrapper").style.height = "0";
+      document.getElementById("reader-wrapper").style.display = "none";
       isProcessingQR = false;
 
       document.getElementById("startBtn").hidden = false;
