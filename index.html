@@ -39,12 +39,13 @@
     }
     #result {
   margin-top: 10px;
+  height: 150px !important;
+  min-height: 150px !important;
+  box-sizing: border-box;
   padding: 0;
   background: transparent;
   border-radius: 0;
   overflow-wrap: anywhere;
-  height:150px; !important;
-  min-height:150px; !important;
 }
   </style>
 </head>
@@ -77,14 +78,16 @@
 </select>
 
 <div id="result" style="
-  margin-top:20px;
-  height:325px;
-  min-height:325px;
+  margin-top:10px;
+  height:150px;
   box-sizing:border-box;
   padding:0;
   background:transparent;
   border-radius:0;
-  overflow:hidden;
+  white-space:pre-line;
+  line-height:1.4;
+  font-size:17px;
+  overflow:visible;
 "></div>
 <button id="startBtn" type="button" onclick="startScanner()">
     MỞ CAMERA QUÉT QR
